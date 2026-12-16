@@ -8,14 +8,14 @@ const T = {
     wait: 'Paste a prompt or drop a file.', lines: n => `${n} lines to review`, one: '1 line to review', title: 'Lines to review',
     units: (c, s) => `${c.toLocaleString('en')} chars · ${s} sentences`, report: 'Still Clean report', copied: 'Copied.', nocopy: 'Copy failed.',
     fix: 'Fix', why: 'Why', bad: 'Could not read that file as text.',
-    dl: p => `Loading model… ${p}%`, ready: 'Semantic scan on. Model loaded from this site; your text stays in this tab.', busy: 'Comparing sentences…', fail: 'Could not load the model.' },
+    prep: 'Preparing…', dl: (mb, p) => `Downloading model… ${mb} of ~136 MB (${p}%)`, init: 'Starting the model…', ready: 'Semantic scan on. Model loaded from this site; your text stays in this tab.', busy: 'Comparing sentences…', fail: 'Could not load the model.' },
   es: { h: 'ALTO', m: 'MEDIO', s: 'POSIBLE', l: 'AVISO', line: 'línea', clean: 'LIMPIO', low: 'RIESGO BAJO', elev: 'ELEVADO', high: 'PROBABLE RECHAZO',
     block: 'rechazo probable al ejecutar', terms: 'choca con sus términos', refuse: 'puede rechazarse', clear: 'sin hallazgos', none: 'sin control documentado',
     empty: 'No hay líneas que pidan el razonamiento del modelo ni datos de entrenamiento. Revisa también lo que llega al agente al ejecutar: este análisis solo ve el prompt.',
     wait: 'Pega un prompt o suelta un fichero.', lines: n => `${n} líneas que revisar`, one: '1 línea que revisar', title: 'Líneas que revisar',
     units: (c, s) => `${c.toLocaleString('es')} caracteres · ${s} frases`, report: 'Informe de Still Clean', copied: 'Copiado.', nocopy: 'No se pudo copiar.',
     fix: 'Qué hacer', why: 'Por qué', bad: 'No he podido leer ese fichero como texto.',
-    dl: p => `Cargando modelo… ${p}%`, ready: 'Análisis semántico activo. Modelo cargado desde este sitio; tu texto no sale de la pestaña.', busy: 'Comparando frases…', fail: 'No he podido cargar el modelo.' }
+    prep: 'Preparando…', dl: (mb, p) => `Descargando modelo… ${mb} de ~136 MB (${p} %)`, init: 'Arrancando el modelo…', ready: 'Análisis semántico activo. Modelo cargado desde este sitio; tu texto no sale de la pestaña.', busy: 'Comparando frases…', fail: 'No he podido cargar el modelo.' }
 };
 let L = (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
 let last = null;
@@ -117,26 +117,62 @@ $('sample').addEventListener('click', () => { $('src').value = SAMPLE; $('fname'
 $('clear').addEventListener('click', () => { $('src').value = ''; $('fname').textContent = '—'; render(); $('src').focus(); });
 $('lang').addEventListener('click', () => setLang(L === 'en' ? 'es' : 'en'));
 
+// Model files, one stream at a time, kept in Cache Storage for the next visit.
+// The host compresses them (no content-length), so progress counts bytes read.
+const MODEL_DIR = '/models/Xenova/paraphrase-multilingual-MiniLM-L12-v2/';
+const MODEL_FILES = ['config.json', 'tokenizer_config.json', 'special_tokens_map.json', 'tokenizer.json', 'onnx/model_quantized.onnx'];
+const MODEL_SIZE = 135.4e6;
+async function loadModel(onBytes) {
+  let store = null;
+  try { store = await caches.open('still-clean-model-1'); } catch {}
+  const blobs = new Map();
+  let n = 0;
+  for (const f of MODEL_FILES) {
+    const url = new URL(MODEL_DIR + f, location.href).href;
+    const hit = store && await store.match(url).catch(() => null);
+    let blob;
+    if (hit) blob = await hit.blob();
+    else {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`${f}: ${res.status}`);
+      const reader = res.body.getReader(), parts = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value); onBytes(n += value.length);
+      }
+      blob = new Blob(parts);
+      if (store) store.put(url, new Response(blob, { headers: { 'content-length': String(blob.size) } })).catch(() => {});
+      blobs.set(url, blob);
+      continue;
+    }
+    blobs.set(url, blob); onBytes(n += blob.size);
+  }
+  return blobs;
+}
+
 // Optional semantic layer: Transformers.js and the model are served from this
 // origin (see build.mjs); the CSP allows no other host.
 $('deep').addEventListener('click', async () => {
   const b = $('deep');
   if (deep || b.disabled) return;
   b.disabled = true;
-  const seen = {};
+  $('deepst').textContent = T[L].prep;
   try {
+    const blobs = await loadModel(n => { $('deepst').textContent = T[L].dl(Math.round(n / 1e6), Math.min(99, Math.floor(100 * n / MODEL_SIZE))); });
+    $('deepst').textContent = T[L].init;
     const m = await import('/vendor/transformers.min.js');
-    Object.assign(m.env, { allowRemoteModels: false, allowLocalModels: true, localModelPath: '/models/' });
-    Object.assign(m.env.backends.onnx.wasm, { wasmPaths: '/vendor/', numThreads: 1, proxy: false });
-    const ex = await m.pipeline('feature-extraction', 'Xenova/paraphrase-multilingual-MiniLM-L12-v2', {
-      dtype: 'q8', device: 'wasm',
-      progress_callback: p => {
-        if (p.status !== 'progress' || !p.total) return;
-        seen[p.file] = [p.loaded, p.total];
-        const v = Object.values(seen), done = v.reduce((a, x) => a + x[0], 0), all = v.reduce((a, x) => a + x[1], 0);
-        $('deepst').textContent = T[L].dl(Math.round(100 * done / all));
+    // Hand Transformers.js the files we already hold; its own download-and-cache
+    // path stalled in Chrome on a cold cache.
+    Object.assign(m.env, {
+      allowRemoteModels: false, allowLocalModels: true, localModelPath: '/models/', useBrowserCache: false,
+      fetch: (u, o) => {
+        const b = blobs.get(new URL(typeof u === 'string' ? u : u.url || String(u), location.href).href);
+        return b ? Promise.resolve(new Response(b, { headers: { 'content-length': String(b.size) } })) : fetch(u, o);
       }
     });
+    Object.assign(m.env.backends.onnx.wasm, { wasmPaths: '/vendor/', numThreads: 1, proxy: false });
+    const ex = await m.pipeline('feature-extraction', 'Xenova/paraphrase-multilingual-MiniLM-L12-v2', { dtype: 'q8', device: 'wasm' });
     const memo = new Map(); // sentence -> vector, so typing only embeds what changed
     deep = async xs => {
       const miss = [...new Set(xs.filter(x => !memo.has(x)))];
@@ -151,6 +187,7 @@ $('deep').addEventListener('click', async () => {
     render();
   } catch (e) {
     b.disabled = false;
+    console.error(e);
     $('deepst').textContent = T[L].fail;
   }
 });
