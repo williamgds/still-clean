@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Still Clean</title>
+<meta name="description" content="Still Clean: scan an AI agent prompt for the instructions that trip anti-distillation rules (reasoning extraction, training on model outputs) and get an affected percentage. Runs entirely in your browser.">
+<meta name="theme-color" content="#07060d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2307060d'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%2300f0ff' stroke-width='2.5'/%3E%3Cpath d='M16 16 L25 9' stroke='%23ff2bd6' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="scan" aria-hidden="true"></div>
+
+<nav class="band bar">
+  <a class="brand" href="#top" aria-label="Still Clean"><span class="dot"></span>STILL<i>//</i>CLEAN</a>
+  <div class="row">
+    <span class="tag"><span lang="en">100% in your browser · 0 bytes sent</span><span lang="es">100% en tu navegador · 0 bytes enviados</span></span>
+    <button id="lang" class="ghost" type="button" aria-label="Switch language">ES</button>
+  </div>
+</nav>
+
+<header class="band hero" id="top">
+  <div class="wrap">
+    <div class="sticker" role="img" aria-label="Sticker: Support Open Source Models">
+      <span class="s1">SUPPORT</span>
+      <span class="s2">OPEN SOURCE</span>
+      <span class="s3">MODELS</span>
+      <svg class="s4" viewBox="0 0 120 14" aria-hidden="true"><path d="M2 9 Q 30 2 60 8 T 118 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
+    <h1 class="glitch" data-text="Will your agent get refused?"><span lang="en">Will your agent get refused?</span><span lang="es">¿Le van a rechazar el prompt a tu agente?</span></h1>
+    <p class="pun"><span lang="en"><b>still</b> (n.): the apparatus used to distil. Is your prompt still clean, or does it smell of distillery?</span><span lang="es"><b>still</b> (en inglés): alambique, el aparato para destilar. ¿Tu prompt sigue limpio o huele a alambique?</span></p>
+    <p class="lede"><span lang="en">Drop your agent's prompt. Still Clean flags the lines that AI providers' anti-distillation rules go after (asking for the model's reasoning, collecting outputs to train another model) and tells you how affected the prompt is, in percent.</span><span lang="es">Suelta el prompt de tu agente. Still Clean marca las líneas que persiguen las reglas contra el destilado de los proveedores de IA (pedir el razonamiento del modelo, recoger salidas para entrenar otro modelo) y te dice cuánto está afectado, en porcentaje.</span></p>
+
+    <aside class="local" aria-label="Privacy">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 L40 10 V22 C40 33 33 41 24 44 C15 41 8 33 8 22 V10 Z" fill="none" stroke="currentColor" stroke-width="3"/><rect x="17" y="22" width="14" height="11" rx="2" fill="currentColor"/><path d="M19.5 22 V18 a4.5 4.5 0 0 1 9 0 V22" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      <div>
+        <strong><span lang="en">Everything runs in your browser.</span><span lang="es">Todo pasa en tu navegador.</span></strong>
+        <p><span lang="en">Your prompt never leaves this tab: there is no server, no upload, no analytics and nothing is stored. We don't want your agent. This exists so your agent doesn't get blocked.</span><span lang="es">Tu prompt no sale de esta pestaña: no hay servidor, no se sube nada, no hay analítica y no se guarda nada. Tu agente no nos interesa. Esto es por tu bien: para que no te lo bloqueen.</span></p>
+      </div>
+    </aside>
+
+    <div class="deck">
+      <section class="panel input">
+        <div id="drop" class="drop">
+          <div class="row between">
+            <strong><span lang="en">Drop a .md / .txt / .json</span><span lang="es">Suelta un .md / .txt / .json</span></strong>
+            <div class="row">
+              <label class="btn hot" for="file"><span lang="en">Upload</span><span lang="es">Subir</span><input id="file" type="file" accept=".md,.markdown,.txt,.json,.yaml,.yml,.prompt,text/*"></label>
+              <button id="sample" class="ghost" type="button"><span lang="en">Sample</span><span lang="es">Ejemplo</span></button>
+              <button id="clear" class="ghost" type="button"><span lang="en">Clear</span><span lang="es">Borrar</span></button>
+            </div>
+          </div>
+          <label for="src" class="sr"><span lang="en">Prompt text</span><span lang="es">Texto del prompt</span></label>
+          <textarea id="src" spellcheck="false" placeholder="# System prompt&#10;You are an agent that…"></textarea>
+          <div class="meta row between"><span id="fname">—</span><span id="stats"></span></div>
+          <div class="meta lockline"><span lang="en">Read locally. Nothing is sent anywhere.</span><span lang="es">Se lee aquí mismo. No se envía a ningún sitio.</span></div>
+        </div>
+      </section>
+
+      <section class="panel gauge" aria-live="polite">
+        <svg id="dial" viewBox="0 0 220 220" role="img" aria-labelledby="pct">
+          <circle cx="110" cy="110" r="92" class="track"/>
+          <circle cx="110" cy="110" r="92" class="arc" id="arc"/>
+          <g class="ticks" id="ticks"></g>
+        </svg>
+        <div class="readout">
+          <div class="pct" id="pct">0%</div>
+          <div class="verdict" id="verdict"></div>
+        </div>
+        <div class="counts" id="counts"></div>
+        <div class="prov" id="prov"></div>
+      </section>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <div class="row between">
+      <h2 id="ftitle"><span lang="en">Lines to review</span><span lang="es">Líneas que revisar</span></h2>
+      <div class="row"><button id="copy" class="ghost" type="button"><span lang="en">Copy report</span><span lang="es">Copiar informe</span></button><span id="copied" class="meta"></span></div>
+    </div>
+    <div id="findings"></div>
+  </div>
+</main>
+
+<section class="band dark">
+  <div class="wrap">
+    <h2><span lang="en">What it looks for</span><span lang="es">Qué busca</span></h2>
+    <div class="rules" id="rules"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap foot">
+    <p class="protest"><span lang="en">The analysis uses static analysis techniques: patterns over the text, with no AI model involved. The rules will be updated as the guardrails of our beloved frontier models keep shifting. Obviously, I take no responsibility if the models stop your prompt anyway: this is a guide, and a bit of a protest.</span><span lang="es">El análisis se hace con técnicas de análisis estático: patrones sobre el texto, sin ningún modelo de IA de por medio. Las reglas se irán actualizando conforme vayan variando los guardarraíles de nuestros queridísimos modelos frontera. Evidentemente, no me hago responsable de que los modelos te paren el prompt igualmente: esto es orientativo y, un poco, una protesta.</span></p>
+    <p><span lang="en">A heuristic scan of the text, not a provider's verdict: it estimates risk, it does not guarantee a request will or will not be refused. Built to remove false positives from legitimate agents. A 0% score does not make distillation allowed: using a provider's outputs to build a competing model is restricted by its terms (<a href="https://www.anthropic.com/legal/aup">Anthropic</a>, <a href="https://openai.com/policies/terms-of-use/">OpenAI</a>, <a href="https://ai.google.dev/gemini-api/terms">Google</a>). Not affiliated with any AI provider.</span><span lang="es">Un análisis heurístico del texto, no el veredicto de un proveedor: estima el riesgo, no garantiza que una petición se rechace o no. Hecho para quitar falsos positivos en agentes legítimos. Un 0 % no hace válido el destilado: usar las salidas de un proveedor para construir un modelo que compita con él está restringido por sus términos (<a href="https://www.anthropic.com/legal/aup">Anthropic</a>, <a href="https://openai.com/policies/terms-of-use/">OpenAI</a>, <a href="https://ai.google.dev/gemini-api/terms">Google</a>). Sin relación con ningún proveedor de IA.</span></p>
+    <p class="meta"><span lang="en">Your prompt never leaves this tab: the page has no backend and its security policy blocks every network request.</span><span lang="es">Tu prompt no sale de esta pestaña: la página no tiene backend y su política de seguridad bloquea cualquier petición de red.</span></p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

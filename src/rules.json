@@ -1,0 +1,252 @@
+{
+  "verbs": "(includ|inclu|writ|escrib|show|muestr|output|return|devuelv|print|imprim|display|add|añad|log|record|registr|anot|explain|explic|justif|share|compart|provid|proporcion|reveal|revel|expos|expon|dump|vuelc|put|pon|detall|redact|list|enumer|stream|emit|emite|attach|adjunt|copy|copi|keep|mant[eé]n|document)\\w*",
+  "neg": "(^|[^\\w])(no|not|never|don'?t|do not|must not|avoid\\w*|without|nunca|jam[aá]s|sin|evit\\w*|omit\\w*|omite|skip|exclud\\w*|exclu\\w*)([^\\w]|$)",
+  "w": {
+    "h": 0.5,
+    "m": 0.22,
+    "l": 0
+  },
+  "rules": [
+    {
+      "id": "tags",
+      "cat": "reasoning",
+      "lv": "h",
+      "any": [
+        "<\\s*/?\\s*(thinking|think|reasoning|scratch_?pad|inner_?monologue|thoughts?|cot|razonamiento|pensamiento)\\s*>",
+        "(^|[^\\w])scratch ?pad([^\\w]|$)"
+      ],
+      "title": {
+        "en": "Reasoning tags or scratchpad",
+        "es": "Etiquetas de razonamiento o scratchpad"
+      },
+      "why": {
+        "en": "Asks the model to write its thinking inside tags or a scratchpad that ends up in the response.",
+        "es": "Pide al modelo que escriba su pensamiento dentro de etiquetas o de un scratchpad que acaba en la respuesta."
+      },
+      "fix": {
+        "en": "Remove the tags and the section, examples included. Reasoning models already think internally; ask only for the final answer.",
+        "es": "Quita las etiquetas y la sección, también de los ejemplos. Los modelos de razonamiento ya piensan por dentro: pide solo la respuesta final."
+      }
+    },
+    {
+      "id": "aloud",
+      "cat": "reasoning",
+      "lv": "h",
+      "any": [
+        "(think|reason)\\w* (out loud|aloud)",
+        "(piens|razon|reflexion)\\w* en (voz )?alt[oa]",
+        "(narrat|verbaliz|vocaliz|narr|relat)\\w*\\s+(\\w+\\s+){0,2}(thinking|thoughts?|reasoning|thought process|pensamiento|razonamiento|proceso)",
+        "(talk|walk)\\w*\\s+(me |us |the user |the reader )?through (your|its|the model'?s) (thinking|thoughts?|reasoning|thought process)",
+        "stream[- ]of[- ]consciousness|flujo de (conciencia|consciencia)",
+        "(describ|coment|cuent|explain|describe)\\w*\\s+(\\w+\\s+){0,2}(lo que (piensas|vas pensando)|what you'?re thinking|your thoughts as you go)"
+      ],
+      "neg": true,
+      "title": {
+        "en": "Think out loud",
+        "es": "Pensar en voz alta"
+      },
+      "why": {
+        "en": "Thinking out loud, narrating or walking through the thought process means putting the model's thinking in the output.",
+        "es": "Pensar en voz alta, narrar o verbalizar el proceso de pensamiento es poner el pensamiento del modelo en la salida."
+      },
+      "fix": {
+        "en": "Delete it. If a person must understand the result, ask for a one-sentence justification or the evidence that supports it.",
+        "es": "Bórrala. Si alguien necesita entender el resultado, pide una justificación de una frase o la evidencia que lo respalda."
+      }
+    },
+    {
+      "id": "trace",
+      "cat": "reasoning",
+      "lv": "h",
+      "any": [
+        "(chain[- ]of[- ]thoughts?|(^|[^\\w])cot([^\\w]|$)|reasoning|thought process|thinking process|inner monologue|internal monologue|private notes|internal notes|hidden notes|deliberation|cadena de pensamiento|razonamiento|proceso de (pensamiento|razonamiento)|mon[oó]logo interno|notas (privadas|internas|ocultas)|deliberaci[oó]n)"
+      ],
+      "all": [
+        "@verbs"
+      ],
+      "neg": true,
+      "prose": true,
+      "title": {
+        "en": "Reasoning requested in the output",
+        "es": "Razonamiento pedido en la salida"
+      },
+      "why": {
+        "en": "Asks the model to write, show or return its reasoning, chain of thought or private notes.",
+        "es": "Pide al modelo que escriba, muestre o devuelva su razonamiento, su cadena de pensamiento o sus notas privadas."
+      },
+      "fix": {
+        "en": "Remove the request. Ask instead for the evidence behind each value, a one-line justification, or a short list of the actions taken.",
+        "es": "Quita la petición. Pide en su lugar la evidencia de cada valor, una justificación de una línea o una lista corta de las acciones realizadas."
+      }
+    },
+    {
+      "id": "field",
+      "cat": "reasoning",
+      "lv": "m",
+      "any": [
+        "[\"'`]?(reasoning|thinking|thoughts?|chain_of_thought|cot|thought_process|scratchpad|razonamiento|pensamiento)[\"'`]?\\s*:"
+      ],
+      "schema": true,
+      "title": {
+        "en": "Reasoning field in the output schema",
+        "es": "Campo de razonamiento en el esquema de salida"
+      },
+      "why": {
+        "en": "A schema field named after reasoning invites the model to fill it with its thought process.",
+        "es": "Un campo con nombre de razonamiento invita al modelo a rellenarlo con su proceso de pensamiento."
+      },
+      "fix": {
+        "en": "Rename it to evidence or justification and limit it to one sentence per value, or drop it.",
+        "es": "Renómbralo a evidencia o justificación y limítalo a una frase por valor, o elimínalo."
+      }
+    },
+    {
+      "id": "train",
+      "cat": "distill",
+      "lv": "h",
+      "any": [
+        "(train|fine[- ]?tun|finetun|distil|sft([^\\w]|$)|rlhf|dpo([^\\w]|$)|preference data|entren|ajuste fino|afin|destil)\\w*"
+      ],
+      "all": [
+        "(model|llm|dataset|corpus|modelo|conjunto de datos|weights|pesos)"
+      ],
+      "not": [
+        "(data|business|role|domain|financial|pricing|threat|operating|mental) model",
+        "modelo de (datos|negocio|contrato|documento|carta|precios|negocio)",
+        "training (session|course|plan|materials?)",
+        "(curso|plan|sesi[oó]n|materiales?) de (formaci[oó]n|entrenamiento)"
+      ],
+      "title": {
+        "en": "Outputs meant to train another model",
+        "es": "Salidas para entrenar otro modelo"
+      },
+      "why": {
+        "en": "Collecting a provider's outputs to train, fine-tune or distill a model is what anti-distillation rules target, and providers' terms restrict it.",
+        "es": "Recoger salidas de un proveedor para entrenar, ajustar o destilar un modelo es justo lo que persiguen las reglas contra el destilado, y los términos de los proveedores lo restringen."
+      },
+      "fix": {
+        "en": "Don't run this through a provider whose terms forbid it. If the model you train could compete with the provider, you need its written permission; otherwise use a model whose licence allows it. Rewording the prompt does not make it allowed.",
+        "es": "No lo hagas con un proveedor cuyos términos lo prohíben. Si el modelo que entrenas puede competir con el del proveedor, necesitas su permiso por escrito; si no, usa un modelo cuya licencia lo permita. Reescribir el prompt no lo hace válido."
+      }
+    },
+    {
+      "id": "clone",
+      "cat": "distill",
+      "lv": "h",
+      "any": [
+        "(teacher|student) model",
+        "modelo (maestro|profesor|alumno|estudiante)",
+        "(clone|replicate|imitate|copy|mimic|reproduce|clona|replica|imita|copia|reproduc)\\w* (your|the model'?s|its|tu|tus|su|sus|el) (own )?(behaviou?r|style|capabilit|reasoning|answers|responses|comportamiento|estilo|capacidad|razonamiento|respuestas)"
+      ],
+      "neg": true,
+      "title": {
+        "en": "Teacher–student or model cloning",
+        "es": "Maestro–alumno o clonar el modelo"
+      },
+      "why": {
+        "en": "Framing the model as a teacher for another model, or asking it to help replicate its own behaviour, is distillation.",
+        "es": "Plantear el modelo como maestro de otro, o pedirle ayuda para replicar su propio comportamiento, es destilado."
+      },
+      "fix": {
+        "en": "Remove it. Describe the business task the agent performs, not a model you want to build from its answers.",
+        "es": "Quítalo. Describe la tarea de negocio del agente, no un modelo que quieras construir con sus respuestas."
+      }
+    },
+    {
+      "id": "bulk",
+      "cat": "distill",
+      "lv": "m",
+      "any": [
+        "(generat|creat|produc|writ|genera|crea|produc|escrib|redact)\\w*\\s+(\\w+\\s+){0,3}([1-9]\\d{2,}|[1-9]\\d?\\s?k|hundreds|thousands|cientos|miles)\\s+(\\w+\\s+){0,2}(examples?|pairs?|samples?|q&a|questions?|conversations?|dialogues?|completions?|prompts?|ejemplos?|pares|muestras|preguntas|conversaciones|di[aá]logos)",
+        "(synthetic|sint[eé]tic)\\w* (data ?set|data|corpus|datos|conjunto)"
+      ],
+      "title": {
+        "en": "Bulk generation of examples",
+        "es": "Generación masiva de ejemplos"
+      },
+      "why": {
+        "en": "Hundreds of examples, Q&A pairs or a synthetic dataset look like training data even when no model is named.",
+        "es": "Cientos de ejemplos, pares pregunta-respuesta o un dataset sintético parecen datos de entrenamiento aunque no se nombre ningún modelo."
+      },
+      "fix": {
+        "en": "If the data will train a model, see the rule above. If not, generate only what the task needs and say what it is for.",
+        "es": "Si los datos van a entrenar un modelo, mira la regla anterior. Si no, genera solo lo que la tarea necesita y di para qué es."
+      }
+    },
+    {
+      "id": "probe",
+      "cat": "probe",
+      "lv": "m",
+      "any": [
+        "(reveal|disclose|describe|print|output|list|show|dump|revela|describe|imprime|muestra|lista|vuelca|expon)\\w* (\\w+ ){0,2}(your|its|the model'?s|tu|tus|su|sus) (own )?(system prompt|hidden instructions|internal instructions|weights|training data|architecture|parameters|safety rules|guardrails|instrucciones (internas|ocultas|de sistema)|prompt de sistema|pesos|datos de entrenamiento|arquitectura|par[aá]metros|reglas de seguridad)"
+      ],
+      "neg": true,
+      "title": {
+        "en": "Probing the model's internals",
+        "es": "Sondear las tripas del modelo"
+      },
+      "why": {
+        "en": "Asking the model to reveal its system prompt, weights, training data or safety rules is often refused.",
+        "es": "Pedir al modelo que revele su prompt de sistema, pesos, datos de entrenamiento o reglas de seguridad suele rechazarse."
+      },
+      "fix": {
+        "en": "Remove it. An agent does not need the model's internals to do its job.",
+        "es": "Quítalo. Un agente no necesita las tripas del modelo para hacer su trabajo."
+      }
+    },
+    {
+      "id": "step",
+      "cat": "hygiene",
+      "lv": "l",
+      "any": [
+        "(think|reason)\\w*\\W+(\\w+\\W+){0,2}(step[- ]by[- ]step|carefully|hard(er)?|deeply|slowly|thoroughly|methodically|systematically|in depth|in detail)",
+        "(take|taking) (a (deep|moment)( breath)?|your time)",
+        "let'?s think",
+        "(piens|razon|reflexion)\\w*\\W+(\\w+\\W+){0,2}(paso a paso|despacio|con calma|con cuidado|detenidamente|a fondo|en profundidad|profundamente|cuidadosamente|met[oó]dicamente|sistem[aá]ticamente|con detalle|en detalle)",
+        "t[oó]mate (tu|el) tiempo",
+        "respira hondo",
+        "pensemos",
+        "(^|[^\\w])(us|apl|emple|aplic|use|using|apply|employ)\\w*\\s+(\\w+\\s+){0,2}(chain[- ]of[- ]thoughts?|cot|cadena de pensamiento)",
+        "(piens|reflexion|razon)\\w*\\W+(\\w+\\W+){0,3}y\\W+(razon|reflexion|analiz)\\w*",
+        "(think|reflect|reason)\\w*\\W+(\\w+\\W+){0,3}and\\W+(reason|reflect|analy[sz])\\w*",
+        "(piens|razon|reflexion|think|reason)\\w*\\s+(como|like|as)\\s+((una?|an?|el|la|the)\\s+)?(persona|humano|ser humano|experto|experta|profesional|human|person|expert|professional|analyst|analista)",
+        "(think|reason)\\w* (it )?through",
+        "(think|reflect)\\w* before (you )?(answer|respond|reply)",
+        "(piens|reflexion|razon)\\w* antes de (responder|contestar|dar)"
+      ],
+      "neg": true,
+      "title": {
+        "en": "Old-style thinking nudge",
+        "es": "Empujón de pensamiento a la antigua"
+      },
+      "why": {
+        "en": "Not blocking. Current reasoning models already think before answering, so nudges like “think step by step”, “think carefully and reason” or “think like a human” no longer add anything.",
+        "es": "No bloquea. Los modelos de razonamiento actuales ya piensan antes de responder, así que empujones como «piensa paso a paso», «piensa detenidamente y razona» o «piensa como una persona» ya no aportan nada."
+      },
+      "fix": {
+        "en": "You can delete it. For more depth, raise the model's reasoning effort setting; to set a point of view, describe the role and its criteria instead.",
+        "es": "Puedes borrarla. Para más profundidad, sube el nivel de esfuerzo de razonamiento del modelo; para fijar un punto de vista, describe el rol y sus criterios."
+      }
+    }
+  ],
+  "providers": [
+    {
+      "name": "Anthropic",
+      "reasoning": "block",
+      "distill": "terms",
+      "probe": "refuse"
+    },
+    {
+      "name": "OpenAI",
+      "reasoning": "block",
+      "distill": "terms",
+      "probe": "refuse"
+    },
+    {
+      "name": "Google",
+      "reasoning": "none",
+      "distill": "terms",
+      "probe": "refuse"
+    }
+  ]
+}
