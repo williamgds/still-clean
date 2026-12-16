@@ -14,7 +14,7 @@ const __RULES = __R.rules.map(r => ({
   all: (r.all || []).map(__rx),
   not: (r.not || []).map(__rx)
 }));
-const __ORD = { l: 1, m: 2, h: 3 };
+const __ORD = { l: 1, s: 1.5, m: 2, h: 3 };
 
 function __units(text) {
   const out = [];
@@ -53,16 +53,7 @@ function __hit(rule, u) {
   return { start: m.index, end: m.index + m[0].length };
 }
 
-function analyse(text) {
-  const units = __units(text), findings = [];
-  for (const u of units) {
-    let best = null, span = null;
-    for (const r of __RULES) {
-      const s = __hit(r, u);
-      if (s && (!best || __ORD[r.lv] > __ORD[best.lv])) { best = r; span = s; }
-    }
-    if (best) findings.push({ line: u.line, text: u.text, span, rule: best });
-  }
+function __finish(units, findings) {
   findings.sort((a, b) => __ORD[b.rule.lv] - __ORD[a.rule.lv] || a.line - b.line);
   let keep = 1;
   findings.forEach(f => { keep *= 1 - __R.w[f.rule.lv]; });
@@ -80,11 +71,67 @@ function analyse(text) {
     }
     return { name: p.name, status: worst };
   });
-  return {
-    score, findings, providers,
-    counts: { h: findings.filter(f => f.rule.lv === 'h').length, m: findings.filter(f => f.rule.lv === 'm').length, l: findings.filter(f => f.rule.lv === 'l').length },
-    units: units.length
-  };
+  const n = lv => findings.filter(f => f.rule.lv === lv).length;
+  return { score, findings, providers, counts: { h: n('h'), m: n('m'), s: n('s'), l: n('l') }, units: units.length };
+}
+
+function __scan(units) {
+  const findings = [];
+  for (const u of units) {
+    let best = null, span = null;
+    for (const r of __RULES) {
+      const s = __hit(r, u);
+      if (s && (!best || __ORD[r.lv] > __ORD[best.lv])) { best = r; span = s; }
+    }
+    if (best) findings.push({ line: u.line, text: u.text, span, rule: best });
+  }
+  return findings;
+}
+
+function analyse(text) {
+  const units = __units(text);
+  return __finish(units, __scan(units));
+}
+
+// Optional semantic layer. `embed(strings)` returns unit-length vectors (the UI
+// passes a Transformers.js pipeline; the tests pass the same model in Node).
+// Rules always win: only prose sentences no rule matched, and that carry no
+// negation, are compared with the prototypes. A match is a low-weight "possible".
+let __protoVecs = null;
+const __dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+async function analyseDeep(text, embed, thr = __R.sem.thr) {
+  const units = __units(text), findings = __scan(units);
+  if (!__protoVecs) {
+    const all = __R.sem.cats.flatMap((c, ci) => c.protos.map(p => ({ ci, p })));
+    const v = await embed(all.map(x => x.p));
+    __protoVecs = all.map((x, i) => ({ ci: x.ci, v: v[i] }));
+  }
+  // Compare clause by clause: a negation in one clause ("…; X does not apply")
+  // must not hide a request in the other.
+  const taken = new Set(findings.map(f => f.line + '|' + f.text));
+  const cand = [];
+  units.forEach(u => {
+    if (u.schema || taken.has(u.line + '|' + u.text)) return;
+    u.text.split(/\s*[;:]\s+|\s+[—–]\s+/).forEach(c => {
+      if (c.length >= 12 && !(__NEG.lastIndex = 0, __NEG.test(c))) cand.push({ u, c });
+    });
+  });
+  const sims = [], best = new Map();
+  if (cand.length) {
+    const v = await embed(cand.map(x => x.c));
+    cand.forEach((x, i) => {
+      let top = null;
+      for (const p of __protoVecs) { const s = __dot(v[i], p.v); if (!top || s > top.sim) top = { ci: p.ci, sim: s }; }
+      const prev = best.get(x.u);
+      if (!prev || top.sim > prev.sim) best.set(x.u, { ...top, clause: x.c });
+    });
+    for (const [u, b] of best) {
+      const c = __R.sem.cats[b.ci], at = u.text.indexOf(b.clause);
+      sims.push({ text: u.text, clause: b.clause, cat: c.id, sim: b.sim });
+      if (b.sim >= thr) findings.push({ line: u.line, text: u.text, span: { start: at, end: at + b.clause.length }, sim: b.sim, rule: { id: c.id, cat: c.cat, lv: 's', title: c.title, why: c.why, fix: c.fix } });
+    }
+  }
+  return { ...__finish(units, findings), sims };
 }
 
 const __catalogue = () => __R.rules.map(r => ({ id: r.id, cat: r.cat, lv: r.lv, title: r.title, why: r.why, fix: r.fix }));

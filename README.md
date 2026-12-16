@@ -55,3 +55,19 @@ It exists to remove false positives from legitimate agents. A 0% score does not 
 ## License
 
 [MIT](LICENSE)
+
+## Semantic scan (beta, branch `semantic-proto`)
+
+An opt-in second layer catches paraphrases the rules miss. It compares each prose
+clause that no rule matched, and that carries no negation, with a few generic
+prototype sentences per category, using
+[`Xenova/paraphrase-multilingual-MiniLM-L12-v2`](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2)
+(Apache-2.0, quantized, ~135 MB) through Transformers.js. A match is reported as
+**possible**, weighs 15 %, and never changes the provider verdicts.
+
+- `npm run model` downloads the model at a pinned revision and checks its SHA-256.
+- `npm run build` copies Transformers.js, the ONNX Runtime wasm and the model into
+  `dist/`, so the browser loads everything from this origin (CSP `connect-src 'self'`,
+  `'wasm-unsafe-eval'`). Your text still never leaves the tab.
+- `npm run test:sem` prints the threshold sweep on a paraphrase set and fails on any
+  false positive at the configured threshold (`sem.thr` in `src/rules.json`).

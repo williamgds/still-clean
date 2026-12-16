@@ -92,3 +92,5 @@ mark{background:rgba(255,43,214,.28);color:#fff;border-bottom:2px solid var(--pi
 .foot .protest{color:var(--ink);border-left:3px solid var(--pink);padding-left:14px}
 .pun{font:14px "JetBrains Mono",monospace;color:var(--pink);margin:14px 0 0}
 .pun b{color:var(--acid);font-weight:600}
+.deep{margin-top:10px;gap:12px;align-items:center}.deep .meta{flex:1;text-align:right}#deep[aria-pressed=true]{background:var(--pink);color:#07060d;border-color:var(--pink)}
+.counts:has(> :nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}

@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "test:sem": "node test-sem.mjs",
+    "model": "node fetch-model.mjs"
   },
   "devDependencies": {
+    "@huggingface/transformers": "4.3.2",
     "javascript-obfuscator": "5.10.1"
   }
 }

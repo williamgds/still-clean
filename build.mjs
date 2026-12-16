@@ -1,5 +1,6 @@
 // Build: encode the rules, bundle engine + UI, obfuscate, write dist/.
-import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, cpSync } from 'node:fs';
+import { fetchModel } from './fetch-model.mjs';
 import { randomBytes } from 'node:crypto';
 import JavaScriptObfuscator from 'javascript-obfuscator';
 
@@ -52,5 +53,13 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   writeFileSync(new URL('./dist/app.js', import.meta.url), out);
   writeFileSync(new URL('./dist/vercel.json', import.meta.url), JSON.stringify({ cleanUrls: true, headers: JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')).headers }, null, 2));
   for (const f of ['index.html', 'styles.css']) copyFileSync(new URL(`./src/${f}`, import.meta.url), new URL(`./dist/${f}`, import.meta.url));
+  // Optional semantic layer: everything it loads is served from this origin.
+  await fetchModel();
+  const nm = p => new URL(`./node_modules/${p}`, import.meta.url);
+  mkdirSync(new URL('./dist/vendor', import.meta.url), { recursive: true });
+  copyFileSync(nm('@huggingface/transformers/dist/transformers.min.js'), new URL('./dist/vendor/transformers.min.js', import.meta.url));
+  for (const f of ['ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm'])
+    copyFileSync(nm(`onnxruntime-web/dist/${f}`), new URL(`./dist/vendor/${f}`, import.meta.url));
+  cpSync(new URL('./models', import.meta.url), new URL('./dist/models', import.meta.url), { recursive: true });
   console.log(`dist/app.js ${(out.length / 1024).toFixed(0)} KB (source ${(code.length / 1024).toFixed(0)} KB)`);
 }
