@@ -101,7 +101,8 @@
 
 <section class="band">
   <div class="wrap">
-    <h2><span lang="en">How it works</span><span lang="es">Cómo funciona</span></h2>
+    <details class="howbox">
+    <summary><h2><span lang="en">How it works</span><span lang="es">Cómo funciona</span></h2><span class="meta"><span lang="en">for the curious</span><span lang="es">para curiosos</span></span></summary>
     <p class="lead2"><span lang="en">No AI decides the score: it is static analysis, rules over the text, and the same text always gives the same result.</span><span lang="es">La puntuación no la decide ninguna IA: es análisis estático, reglas sobre el texto, y el mismo texto siempre da el mismo resultado.</span></p>
     <ol class="how">
       <li><b><span lang="en">Split</span><span lang="es">Trocea</span></b><p><span lang="en">The text is cut into lines. Code blocks and JSON/YAML lines count as schema; everything else is split into sentences.</span><span lang="es">El texto se corta en líneas. Los bloques de código y las líneas JSON/YAML cuentan como esquema; el resto se parte en frases.</span></p></li>
@@ -113,6 +114,7 @@
       <li class="opt"><b><span lang="en">Semantic scan (optional)</span><span lang="es">Análisis semántico (opcional)</span></b><p><span lang="en">Only if you turn it on. A small multilingual embedding model, downloaded from this site and run in your browser, compares each clause no rule matched with a few generic example sentences per category. Close ones (similarity ≥ 0.60) show up as “possible”: a hint, not a verdict.</span><span lang="es">Solo si lo activas. Un modelo pequeño de embeddings multilingüe, descargado de este mismo sitio y ejecutado en tu navegador, compara cada cláusula que ninguna regla marcó con unas pocas frases de ejemplo genéricas por categoría. Las cercanas (similitud ≥ 0,60) salen como «posible»: una pista, no un veredicto.</span></p></li>
     </ol>
     <p class="meta"><span lang="en">The code is open source (MIT): </span><span lang="es">El código es abierto (MIT): </span><a href="https://github.com/williamgds/still-clean">github.com/williamgds/still-clean</a></p>
+    </details>
   </div>
 </section>
 

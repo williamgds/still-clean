@@ -102,3 +102,8 @@ mark{background:rgba(255,43,214,.28);color:#fff;border-bottom:2px solid var(--pi
 .how b{font:600 17px "Chakra Petch",sans-serif;color:var(--ink)}
 .how p{margin:8px 0 0;color:var(--soft);font-size:15px}
 .how code{display:block;margin-top:10px;font:13px "JetBrains Mono",monospace;color:var(--acid)}
+.howbox summary{display:flex;align-items:baseline;gap:14px;cursor:pointer;list-style:none}
+.howbox summary::-webkit-details-marker{display:none}
+.howbox summary h2::before{content:"+ ";color:var(--cyan)}
+.howbox[open] summary h2::before{content:"− "}
+.howbox summary:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
