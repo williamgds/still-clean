@@ -8,14 +8,14 @@ const T = {
     wait: 'Paste a prompt or drop a file.', lines: n => `${n} lines to review`, one: '1 line to review', title: 'Lines to review',
     units: (c, s) => `${c.toLocaleString('en')} chars · ${s} sentences`, report: 'Still Clean report', copied: 'Copied.', nocopy: 'Copy failed.',
     fix: 'Fix', why: 'Why', bad: 'Could not read that file as text.',
-    prep: 'Preparing…', dl: (mb, p) => `Downloading model… ${mb} of ~136 MB (${p}%)`, init: 'Starting the model…', ready: 'Semantic scan on. Model loaded from this site; your text stays in this tab.', busy: 'Comparing sentences…', fail: 'Could not load the model.' },
+    prep: 'Preparing…', cache: 'Reading the model from your browser’s cache…', dl: (mb, p) => `Downloading model… ${mb} of ~136 MB (${p}%)`, init: 'Starting the model…', ready: 'Semantic scan on. Model loaded from this site; your text stays in this tab.', busy: 'Comparing sentences…', fail: 'Could not load the model.' },
   es: { h: 'ALTO', m: 'MEDIO', s: 'POSIBLE', l: 'AVISO', line: 'línea', clean: 'LIMPIO', low: 'RIESGO BAJO', elev: 'ELEVADO', high: 'PROBABLE RECHAZO',
     block: 'rechazo probable al ejecutar', terms: 'choca con sus términos', refuse: 'puede rechazarse', clear: 'sin hallazgos', none: 'sin control documentado',
     empty: 'No hay líneas que pidan el razonamiento del modelo ni datos de entrenamiento. Revisa también lo que llega al agente al ejecutar: este análisis solo ve el prompt.',
     wait: 'Pega un prompt o suelta un fichero.', lines: n => `${n} líneas que revisar`, one: '1 línea que revisar', title: 'Líneas que revisar',
     units: (c, s) => `${c.toLocaleString('es')} caracteres · ${s} frases`, report: 'Informe de Still Clean', copied: 'Copiado.', nocopy: 'No se pudo copiar.',
     fix: 'Qué hacer', why: 'Por qué', bad: 'No he podido leer ese fichero como texto.',
-    prep: 'Preparando…', dl: (mb, p) => `Descargando modelo… ${mb} de ~136 MB (${p} %)`, init: 'Arrancando el modelo…', ready: 'Análisis semántico activo. Modelo cargado desde este sitio; tu texto no sale de la pestaña.', busy: 'Comparando frases…', fail: 'No he podido cargar el modelo.' }
+    prep: 'Preparando…', cache: 'Leyendo el modelo de la caché del navegador…', dl: (mb, p) => `Descargando modelo… ${mb} de ~136 MB (${p} %)`, init: 'Arrancando el modelo…', ready: 'Análisis semántico activo. Modelo cargado desde este sitio; tu texto no sale de la pestaña.', busy: 'Comparando frases…', fail: 'No he podido cargar el modelo.' }
 };
 let L = (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
 let last = null;
@@ -122,16 +122,26 @@ $('lang').addEventListener('click', () => setLang(L === 'en' ? 'es' : 'en'));
 const MODEL_DIR = '/models/Xenova/paraphrase-multilingual-MiniLM-L12-v2/';
 const MODEL_FILES = ['config.json', 'tokenizer_config.json', 'special_tokens_map.json', 'tokenizer.json', 'onnx/model_quantized.onnx'];
 const MODEL_SIZE = 135.4e6;
+// Progress bar: a number fills it, null makes it an indeterminate sweep.
+function bar(p) {
+  const el = $('deepbar');
+  el.hidden = p === false;
+  el.classList.toggle('ind', p === null);
+  if (typeof p === 'number') { el.firstChild.style.width = p + '%'; el.setAttribute('aria-valuenow', String(p)); }
+  else el.removeAttribute('aria-valuenow');
+}
+const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
 async function loadModel(onBytes) {
+  // A browser cache that does not answer quickly is treated as empty.
   let store = null;
-  try { store = await caches.open('still-clean-model-1'); } catch {}
+  try { store = await within(caches.open('still-clean-model-1'), 3000); } catch {}
   const blobs = new Map();
   let n = 0;
   for (const f of MODEL_FILES) {
     const url = new URL(MODEL_DIR + f, location.href).href;
-    const hit = store && await store.match(url).catch(() => null);
+    const hit = store && await within(store.match(url).catch(() => null), 3000);
     let blob;
-    if (hit) blob = await hit.blob();
+    if (hit) { $('deepst').textContent = T[L].cache; bar(null); blob = await hit.blob(); }
     else {
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) throw new Error(`${f}: ${res.status}`);
@@ -157,10 +167,13 @@ $('deep').addEventListener('click', async () => {
   const b = $('deep');
   if (deep || b.disabled) return;
   b.disabled = true;
-  $('deepst').textContent = T[L].prep;
+  $('deepst').textContent = T[L].prep; bar(null);
   try {
-    const blobs = await loadModel(n => { $('deepst').textContent = T[L].dl(Math.round(n / 1e6), Math.min(99, Math.floor(100 * n / MODEL_SIZE))); });
-    $('deepst').textContent = T[L].init;
+    const blobs = await loadModel(n => {
+      const pc = Math.min(99, Math.floor(100 * n / MODEL_SIZE));
+      $('deepst').textContent = T[L].dl(Math.round(n / 1e6), pc); bar(pc);
+    });
+    $('deepst').textContent = T[L].init; bar(null);
     const m = await import('/vendor/transformers.min.js');
     // Hand Transformers.js the files we already hold; its own download-and-cache
     // path stalled in Chrome on a cold cache.
@@ -183,11 +196,13 @@ $('deep').addEventListener('click', async () => {
       return xs.map(x => memo.get(x));
     };
     b.setAttribute('aria-pressed', 'true');
+    bar(false);
     $('deepst').textContent = T[L].ready;
     render();
   } catch (e) {
     b.disabled = false;
     console.error(e);
+    bar(false);
     $('deepst').textContent = T[L].fail;
   }
 });
