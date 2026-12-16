@@ -94,3 +94,11 @@ mark{background:rgba(255,43,214,.28);color:#fff;border-bottom:2px solid var(--pi
 .pun b{color:var(--acid);font-weight:600}
 .deep{margin-top:10px;gap:12px;align-items:center}.deep .meta{flex:1;text-align:right}#deep[aria-pressed=true]{background:var(--pink);color:#07060d;border-color:var(--pink)}
 .counts:has(> :nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+.lead2{color:var(--soft);max-width:70ch;margin:12px 0 0}
+.how{list-style:none;counter-reset:how;padding:0;margin:20px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.how li{counter-increment:how;border:1px solid var(--line);border-radius:4px;padding:16px;background:var(--panel);position:relative}
+.how li::before{content:"0" counter(how);font:700 13px "JetBrains Mono",monospace;color:var(--cyan);display:block;margin-bottom:6px}
+.how li.opt{border-style:dashed;border-color:var(--pink)}.how li.opt::before{color:var(--pink)}
+.how b{font:600 17px "Chakra Petch",sans-serif;color:var(--ink)}
+.how p{margin:8px 0 0;color:var(--soft);font-size:15px}
+.how code{display:block;margin-top:10px;font:13px "JetBrains Mono",monospace;color:var(--acid)}
