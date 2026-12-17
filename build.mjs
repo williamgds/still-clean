@@ -58,6 +58,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   const nm = p => new URL(`./node_modules/${p}`, import.meta.url);
   mkdirSync(new URL('./dist/vendor', import.meta.url), { recursive: true });
   copyFileSync(nm('@huggingface/transformers/dist/transformers.min.js'), new URL('./dist/vendor/transformers.min.js', import.meta.url));
+  copyFileSync(new URL('./src/embed-worker.js', import.meta.url), new URL('./dist/vendor/embed-worker.js', import.meta.url));
   for (const f of ['ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm'])
     copyFileSync(nm(`onnxruntime-web/dist/${f}`), new URL(`./dist/vendor/${f}`, import.meta.url));
   cpSync(new URL('./models', import.meta.url), new URL('./dist/models', import.meta.url), { recursive: true });

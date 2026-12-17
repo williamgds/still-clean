@@ -8,14 +8,14 @@ const T = {
     wait: 'Paste a prompt or drop a file.', lines: n => `${n} lines to review`, one: '1 line to review', title: 'Lines to review',
     units: (c, s) => `${c.toLocaleString('en')} chars · ${s} sentences`, report: 'Still Clean report', copied: 'Copied.', nocopy: 'Copy failed.',
     fix: 'Fix', why: 'Why', bad: 'Could not read that file as text.',
-    prep: 'Preparing…', cache: 'Reading the model from your browser’s cache…', dl: (mb, p) => `Downloading model… ${mb} of ~136 MB (${p}%)`, init: 'Starting the model…', ready: 'Semantic scan on. Model loaded from this site; your text stays in this tab.', busy: 'Comparing sentences…', fail: 'Could not load the model.' },
+    prep: 'Preparing…', cache: 'Reading the model from your browser’s cache…', dl: (mb, p) => `Downloading model… ${mb} of ~136 MB (${p}%)`, init: 'Starting the model…', ready: 'Semantic scan on. Model loaded from this site; your text stays in this tab.', busy: 'Comparing sentences…', busyN: (d, n) => `Comparing sentences… ${d} of ${n}`, fail: 'Could not load the model.' },
   es: { h: 'ALTO', m: 'MEDIO', s: 'POSIBLE', l: 'AVISO', line: 'línea', clean: 'LIMPIO', low: 'RIESGO BAJO', elev: 'ELEVADO', high: 'PROBABLE RECHAZO',
     block: 'rechazo probable al ejecutar', terms: 'choca con sus términos', refuse: 'puede rechazarse', clear: 'sin hallazgos', none: 'sin control documentado',
     empty: 'No hay líneas que pidan el razonamiento del modelo ni datos de entrenamiento. Revisa también lo que llega al agente al ejecutar: este análisis solo ve el prompt.',
     wait: 'Pega un prompt o suelta un fichero.', lines: n => `${n} líneas que revisar`, one: '1 línea que revisar', title: 'Líneas que revisar',
     units: (c, s) => `${c.toLocaleString('es')} caracteres · ${s} frases`, report: 'Informe de Still Clean', copied: 'Copiado.', nocopy: 'No se pudo copiar.',
     fix: 'Qué hacer', why: 'Por qué', bad: 'No he podido leer ese fichero como texto.',
-    prep: 'Preparando…', cache: 'Leyendo el modelo de la caché del navegador…', dl: (mb, p) => `Descargando modelo… ${mb} de ~136 MB (${p} %)`, init: 'Arrancando el modelo…', ready: 'Análisis semántico activo. Modelo cargado desde este sitio; tu texto no sale de la pestaña.', busy: 'Comparando frases…', fail: 'No he podido cargar el modelo.' }
+    prep: 'Preparando…', cache: 'Leyendo el modelo de la caché del navegador…', dl: (mb, p) => `Descargando modelo… ${mb} de ~136 MB (${p} %)`, init: 'Arrancando el modelo…', ready: 'Análisis semántico activo. Modelo cargado desde este sitio; tu texto no sale de la pestaña.', busy: 'Comparando frases…', busyN: (d, n) => `Comparando frases… ${d} de ${n}`, fail: 'No he podido cargar el modelo.' }
 };
 let L = (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
 let last = null;
@@ -61,13 +61,15 @@ function band(score, r) {
   return ['low', 'var(--cyan)'];
 }
 
-let deep = null, run = 0;
+let deep = null, run = 0, progress = () => {};
 function render() {
   const text = $('src').value, id = ++run;
   paint(text, analyse(text));
   if (!deep || !text.trim()) return;
   $('deepst').textContent = T[L].busy;
-  analyseDeep(text, deep).then(r => { if (id === run) { paint(text, r); $('deepst').textContent = T[L].ready; } });
+  progress = (d, n) => { if (id === run && n > 40) { $('deepst').textContent = T[L].busyN(d, n); bar(Math.floor(100 * d / n)); } };
+  analyseDeep(text, deep).then(r => { if (id === run) { paint(text, r); bar(false); $('deepst').textContent = T[L].ready; } })
+    .catch(e => { if (id === run) { console.error(e); bar(false); $('deepst').textContent = T[L].fail; } });
 }
 
 function paint(text, r) {
@@ -161,6 +163,27 @@ async function loadModel(onBytes) {
   return blobs;
 }
 
+// The model runs in a worker (src/embed-worker.js): on the page's thread a long
+// prompt froze the tab for seconds while its sentences were compared.
+const memo = new Map(); // sentence -> vector, so typing only embeds what changed
+const pend = new Map();
+let worker = null, seq = 0;
+function startWorker(blobs) {
+  return new Promise((ok, ko) => {
+    worker = new Worker('/vendor/embed-worker.js', { type: 'module' });
+    worker.onerror = e => ko(new Error(e.message || 'worker'));
+    worker.onmessage = ({ data: d }) => {
+      if (d.type === 'ready') return ok();
+      const p = d.id && pend.get(d.id);
+      if (d.type === 'error') { if (p) { pend.delete(d.id); p.ko(new Error(d.msg)); } else ko(new Error(d.msg)); return; }
+      if (!p) return;
+      if (d.type === 'part') { d.xs.forEach((x, j) => memo.set(x, d.vecs[j])); p.prog(p.done += d.xs.length, p.total); }
+      else if (d.type === 'done') { pend.delete(d.id); p.ok(); }
+    };
+    worker.postMessage({ type: 'init', files: [...blobs] });
+  });
+}
+
 // Optional semantic layer: Transformers.js and the model are served from this
 // origin (see build.mjs); the CSP allows no other host.
 $('deep').addEventListener('click', async () => {
@@ -174,25 +197,14 @@ $('deep').addEventListener('click', async () => {
       $('deepst').textContent = T[L].dl(Math.round(n / 1e6), pc); bar(pc);
     });
     $('deepst').textContent = T[L].init; bar(null);
-    const m = await import('/vendor/transformers.min.js');
-    // Hand Transformers.js the files we already hold; its own download-and-cache
-    // path stalled in Chrome on a cold cache.
-    Object.assign(m.env, {
-      allowRemoteModels: false, allowLocalModels: true, localModelPath: '/models/', useBrowserCache: false,
-      fetch: (u, o) => {
-        const b = blobs.get(new URL(typeof u === 'string' ? u : u.url || String(u), location.href).href);
-        return b ? Promise.resolve(new Response(b, { headers: { 'content-length': String(b.size) } })) : fetch(u, o);
-      }
-    });
-    Object.assign(m.env.backends.onnx.wasm, { wasmPaths: '/vendor/', numThreads: 1, proxy: false });
-    const ex = await m.pipeline('feature-extraction', 'Xenova/paraphrase-multilingual-MiniLM-L12-v2', { dtype: 'q8', device: 'wasm' });
-    const memo = new Map(); // sentence -> vector, so typing only embeds what changed
+    await startWorker(blobs);
     deep = async xs => {
       const miss = [...new Set(xs.filter(x => !memo.has(x)))];
-      for (let i = 0; i < miss.length; i += 32) {
-        const v = (await ex(miss.slice(i, i + 32), { pooling: 'mean', normalize: true })).tolist();
-        v.forEach((e, j) => memo.set(miss[i + j], e));
-      }
+      if (miss.length) await new Promise((ok, ko) => {
+        const id = ++seq;
+        pend.set(id, { ok, ko, done: 0, total: miss.length, prog: progress });
+        worker.postMessage({ type: 'embed', id, xs: miss });
+      });
       return xs.map(x => memo.get(x));
     };
     b.setAttribute('aria-pressed', 'true');
@@ -201,6 +213,7 @@ $('deep').addEventListener('click', async () => {
     render();
   } catch (e) {
     b.disabled = false;
+    if (worker) { worker.terminate(); worker = null; }
     console.error(e);
     bar(false);
     $('deepst').textContent = T[L].fail;
